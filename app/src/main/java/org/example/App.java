@@ -3,32 +3,11 @@
  */
 package org.example;
 
+import java.io.Console;
 import java.security.GeneralSecurityException;
-import java.security.InvalidAlgorithmParameterException;
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
-
-import javax.crypto.BadPaddingException;
-import javax.crypto.IllegalBlockSizeException;
-import javax.crypto.NoSuchPaddingException;
 
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
-    }
-
-    public static void main(String[] args) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, InvalidAlgorithmParameterException, IllegalBlockSizeException, BadPaddingException {
-        Database.initialize();
-        UserService user = new UserService("Ted");
-        String passwordString = "password";
-        char[] password = passwordString.toCharArray();
-
-        try {
-            boolean login = user.signIn(password);
-            System.out.println("Result: " + login);
-        } catch (GeneralSecurityException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
+    public static void main(String[] args) throws GeneralSecurityException {
+        Menu.runMenus();
     }
 }
