@@ -88,10 +88,10 @@ public class CryptoUtils {
     }
 
     public static EncryptedServicePassword encryptServicePassword(SecretKey aesKey, char[] servicePassword) throws IllegalBlockSizeException, BadPaddingException, InvalidKeyException, InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchPaddingException {
-        // Convert password to bytes
         byte[] bytePassword = new byte[32];
         ByteBuffer byteBuffer = ByteBuffer.allocate(32);
         try {
+            // Convert password to bytes
             CharBuffer charBuffer = CharBuffer.wrap(servicePassword);
             byteBuffer = Charset.forName("UTF-8").encode(charBuffer);
             bytePassword = Arrays.copyOfRange(byteBuffer.array(),
@@ -131,6 +131,33 @@ public class CryptoUtils {
         byte[] vaultKeyBytes = cipher.doFinal(encryptedVaultKey);
 
         return new SecretKeySpec(vaultKeyBytes, "AES");
+    }
+
+    public static char[] decryptServicePassword(SecretKey aesKey, byte[] cipherText, byte[] nonce) throws GeneralSecurityException {
+        byte[] encryptedPassword = null;
+        CharBuffer charBuffer = null;
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            GCMParameterSpec spec = new GCMParameterSpec(128, nonce); //AES-GCM settings
+            cipher.init(Cipher.DECRYPT_MODE, aesKey, spec);
+            encryptedPassword = cipher.doFinal(cipherText);
+            // Convert to char array
+            charBuffer = StandardCharsets.UTF_8.decode(ByteBuffer.wrap(encryptedPassword));
+            char[] passwordCharArray = new char[charBuffer.remaining()];
+            charBuffer.get(passwordCharArray);
+            return passwordCharArray;
+        } finally {
+            if (encryptedPassword != null)
+                Arrays.fill(encryptedPassword, (byte) 0);
+            
+            if (charBuffer != null && charBuffer.hasArray()) {
+                Arrays.fill(charBuffer.array(), '\0');
+            }
+            //final byte[] byteBufferArray = byteBuffer.array();
+            //Arrays.fill(byteBufferArray, (byte) 0);
+
+        }
+  
     }
     
 }
