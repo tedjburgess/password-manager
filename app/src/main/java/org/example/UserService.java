@@ -122,4 +122,44 @@ public class UserService {
         }
     }
 
+    public long addPassword(SecretKey aesKey, String service, long id, char[] servicePassword) throws InvalidKeyException, IllegalBlockSizeException, BadPaddingException, InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchPaddingException {
+        String url = "jdbc:sqlite:vault.db";
+
+        String sql = """
+            INSERT INTO credentials (user_id, service, encrypted_password, nonce)
+            VALUES(?, ?, ?, ?)
+            RETURNING id;
+            """;
+        
+        System.out.println("Database path: " + new java.io.File("vault.db").getAbsolutePath());
+        try (Connection connection = DriverManager.getConnection(url);
+            PreparedStatement statement = connection.prepareStatement(sql);) {
+            
+            CryptoUtils.EncryptedServicePassword encryptedPasswordObject = CryptoUtils.encryptServicePassword(aesKey, servicePassword);
+            byte[] cipherText = encryptedPasswordObject.ciphertext();
+            byte[] nonce = encryptedPasswordObject.nonce();
+            
+            statement.setLong(1, id);;
+            statement.setString(2, service);
+            statement.setBytes(3, cipherText);
+            statement.setBytes(4, nonce);
+
+            ResultSet result = statement.executeQuery();
+
+            if (result.next()) {
+                long serviceId = result.getLong("id");
+                System.out.println("Service with id#: " + serviceId + " added to the db");
+                return serviceId;
+            } 
+
+            throw new SQLException("User creation did not return an ID.");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to register user", e);
+        } finally {
+            Arrays.fill(servicePassword, '\0');
+        }
+        
+        
+    } 
+
 }

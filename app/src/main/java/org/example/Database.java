@@ -9,10 +9,10 @@ import java.sql.Statement;
 public class Database {
 
     public static void initialize() {
-
+        System.out.println("Initialization DB: " + new java.io.File("vault.db").getAbsolutePath());
         String url = "jdbc:sqlite:vault.db";
 
-        String sql = """
+        String users = """
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY,
                     username TEXT NOT NULL UNIQUE,
@@ -25,15 +25,30 @@ public class Database {
                 )
                 """;
 
+        String credentials = """
+                CREATE TABLE IF NOT EXISTS credentials (
+                    id INTEGER PRIMARY KEY,
+                    user_id INTEGER NOT NULL,
+                    service TEXT NOT NULL,
+                    encrypted_password BLOB NOT NULL,
+                    nonce BLOB NOT NULL,
+
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                )
+                """;
+                        
+                    
+
         try (Connection connection = DriverManager.getConnection(url);
              Statement statement = connection.createStatement()) {
 
-            statement.executeUpdate(sql);
+            statement.executeUpdate(users);
+            statement.executeUpdate(credentials);
 
             System.out.println("Database ready.");
 
         } catch (SQLException e) {
-            System.err.println("Database error: " + e.getMessage());
+            throw new IllegalStateException("Database initialization failed", e);
         }
     }
 }
