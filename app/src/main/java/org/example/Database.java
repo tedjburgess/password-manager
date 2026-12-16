@@ -8,9 +8,10 @@ import java.sql.Statement;
 
 public class Database {
 
-    public static void initialize() {
-        System.out.println("Initialization DB: " + new java.io.File("vault.db").getAbsolutePath());
-        String url = "jdbc:sqlite:vault.db";
+    public static void initialize(String vaultName) {
+        System.out.println("Initialization DB: " + new java.io.File(vaultName + ".db").getAbsolutePath());
+        String fileName = System.getProperty("vault.file", "vault.db");
+        String url = "jdbc:sqlite:" + fileName;
 
         String users = """
                 CREATE TABLE IF NOT EXISTS users (
