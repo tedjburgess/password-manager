@@ -11,6 +11,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Map.Entry;
 
 import javax.crypto.AEADBadTagException;
 import javax.crypto.BadPaddingException;
@@ -24,6 +27,7 @@ import javax.crypto.spec.SecretKeySpec;
 public class UserService {
     String username;
     private SecretKey vaultKey;
+    private Long currentUserId;
     
     public UserService(String name) {
         this.username = name;
@@ -62,9 +66,9 @@ public class UserService {
             ResultSet result = statement.executeQuery();
 
             if (result.next()) {
-                long userId = result.getLong("id");
-                System.out.println("User with id#: " + userId + " created");
-                return userId;
+                currentUserId = result.getLong("id");
+                System.out.println("User with id#: " + currentUserId + " created");
+                return currentUserId;
             }
 
             throw new SQLException("User creation did not return an ID.");
@@ -77,7 +81,7 @@ public class UserService {
         String url = "jdbc:sqlite:vault.db";
 
         String sql = """
-                SELECT salt, encrypted_vault_key, vault_key_nonce
+                SELECT id, salt, encrypted_vault_key, vault_key_nonce
                 FROM users
                 WHERE username = ?
                 """;
@@ -91,6 +95,7 @@ public class UserService {
             ResultSet result = statement.executeQuery();
 
             if (result.next()) {
+                currentUserId = result.getLong("id");
                 byte[] salt = result.getBytes("salt");
                 byte[] encryptedVaultKey = result.getBytes("encrypted_vault_key");
                 byte[] nonce = result.getBytes("vault_key_nonce");
@@ -123,7 +128,7 @@ public class UserService {
     }
 
     public long addPassword(SecretKey aesKey, String service, long id, char[] servicePassword) throws InvalidKeyException, IllegalBlockSizeException, BadPaddingException, InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchPaddingException {
-        String url = "jdbc:sqlite:vault.db";
+        String url = "jdbc:sqlite:" + System.getProperty("vault.file", "vault.db");
 
         String sql = """
             INSERT INTO credentials (user_id, service, encrypted_password, nonce)
@@ -160,6 +165,25 @@ public class UserService {
         }
         
         
-    } 
+    }
+    
+    public HashMap<Long, Long> viewPasswords() {
+        Services services = new Services();
+        HashMap<Long, String> serviceMap = services.getServiceNames(currentUserId);
+        HashMap<Long, Long> listNumberIdMap = new HashMap<>();
+        // Loop through Map and print out password names. Assign a number and add to a new hashmap
+        long listNumber = 1;
+        for (Map.Entry<Long, String> entry : serviceMap.entrySet()) {
+            // Get values from service map
+            String serviceName  = entry.getValue();
+            long serviceId = entry.getKey();
+            // Put into new map
+            listNumberIdMap.put(listNumber, serviceId);
+            // Print out entry with list number
+            System.out.println(listNumber + ": " + serviceName);
+            listNumber++;
+        }
+        return listNumberIdMap;
+    }
 
 }
