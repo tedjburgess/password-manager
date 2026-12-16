@@ -8,7 +8,7 @@ import java.security.GeneralSecurityException;
 
 public class App {
     public static void main(String[] args) throws GeneralSecurityException {
-        Database.initialize();
+        Database.initialize("vault.db");
         Menu.runMenus();
     }
 }

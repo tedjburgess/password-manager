@@ -44,4 +44,5 @@ application {
 tasks.named('test') {
     // Use JUnit Platform for unit tests.
     useJUnitPlatform()
+    systemProperty 'vault.file', 'test_vault.db'
 }

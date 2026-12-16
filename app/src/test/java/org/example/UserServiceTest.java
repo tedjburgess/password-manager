@@ -20,7 +20,7 @@ class UserServiceTest {
     @Test
     void addPasswordTest() throws NoSuchAlgorithmException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException, InvalidAlgorithmParameterException, NoSuchPaddingException {
         System.out.println(System.getProperty("user.dir"));
-        Database.initialize();
+        Database.initialize("test_vault");
         // Aes key SecretKey
         KeyGenerator keyGen = KeyGenerator.getInstance("AES");
         keyGen.init(256);
