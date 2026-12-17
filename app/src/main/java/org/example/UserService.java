@@ -1,5 +1,6 @@
 package org.example;
 
+import java.io.Console;
 import java.security.GeneralSecurityException;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
@@ -167,7 +168,8 @@ public class UserService {
         
     }
     
-    public HashMap<Long, Long> viewPasswords() {
+    // Split to two methods. One that creates the new array and a method just to print them
+    public HashMap<Long, Long> viewPasswords(boolean print) {
         Services services = new Services();
         HashMap<Long, String> serviceMap = services.getServiceNames(currentUserId);
         HashMap<Long, Long> listNumberIdMap = new HashMap<>();
@@ -180,10 +182,66 @@ public class UserService {
             // Put into new map
             listNumberIdMap.put(listNumber, serviceId);
             // Print out entry with list number
-            System.out.println(listNumber + ": " + serviceName);
+            if (print) {
+                System.out.println(listNumber + ": " + serviceName);
+            }
+            
             listNumber++;
         }
         return listNumberIdMap;
+    }
+
+    public char[] chooseAndDecrypt() {
+        Console console = System.console();
+        HashMap<Long, Long> services = viewPasswords(false);
+        int length = services.size();
+
+        String selectionText = console.readLine("Enter number to decrypt: ").trim();
+        long selection = Long.parseLong(selectionText);
+
+        while (selection > length || selection < 1) {
+            selectionText = console.readLine("Outside of range. Try again: ").trim();
+            selection = Long.parseLong(selectionText);
+        }
+
+        return chooseAndDecrypt(selection);
+    }
+
+    public char[] chooseAndDecrypt(long selection) {
+        String url = "jdbc:sqlite:" + System.getProperty("vault.file", "vault.db");
+
+        HashMap<Long, Long> services = viewPasswords(false);
+        Long serviceId = services.get(selection);
+
+        if (serviceId == null) {
+            throw new IllegalArgumentException("Invalid selection");
+        }
+
+        String sql = """
+            SELECT encrypted_password, nonce
+            FROM credentials
+            WHERE id = ?
+            """;
+
+        try (Connection connection = DriverManager.getConnection(url);
+            PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, serviceId);
+
+            ResultSet result = statement.executeQuery();
+
+            if (result.next()) {
+                byte[] cipherText = result.getBytes("encrypted_password");
+                byte[] nonce = result.getBytes("nonce");
+
+                return CryptoUtils.decryptServicePassword(vaultKey, cipherText, nonce);
+            }
+
+            throw new IllegalStateException("Selected credential not found");
+
+        } catch (SQLException | GeneralSecurityException e) {
+            throw new IllegalStateException("Failed to retrieve or decrypt password", e);
+        }
     }
 
 }

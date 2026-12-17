@@ -1,12 +1,16 @@
 package org.example;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
@@ -19,6 +23,7 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class UserServiceTest {
     
@@ -74,7 +79,7 @@ class UserServiceTest {
         );
 
         // Run the method being tested
-        HashMap<Long, Long> actual = user.viewPasswords();
+        HashMap<Long, Long> actual = user.viewPasswords(false);
 
         // Check the numbered entries and service IDs
         assertEquals(2, actual.size());
@@ -82,5 +87,50 @@ class UserServiceTest {
         assertEquals(Set.of(githubId, amazonId),
                     new HashSet<>(actual.values()));
     }
+
+    
+    @Test
+    void chooseAndDecryptTest(@TempDir Path tempDir) throws Exception {
+        String previousFile = System.getProperty("vault.file");
+        String dbName = tempDir.resolve("testVault").toString();
+
+        System.setProperty("vault.file", dbName + ".db");
+
+        try {
+            Database.initialize(dbName);
+
+            UserService user = new UserService("testUser");
+            String masterPassword = "testMaster123";
+
+            long userId = user.registerUser(masterPassword.toCharArray());
+            assertTrue(user.signIn(masterPassword.toCharArray()));
+
+            Field field = UserService.class.getDeclaredField("vaultKey");
+            field.setAccessible(true);
+            SecretKey vaultKey = (SecretKey) field.get(user);
+
+            user.addPassword(
+                vaultKey,
+                "GitHub",
+                userId,
+                "secret123".toCharArray()
+            );
+
+            char[] actual = user.chooseAndDecrypt(1L);
+
+            try {
+                assertArrayEquals("secret123".toCharArray(), actual);
+            } finally {
+                Arrays.fill(actual, '\0');
+            }
+        } finally {
+            if (previousFile == null) {
+                System.clearProperty("vault.file");
+            } else {
+                System.setProperty("vault.file", previousFile);
+            }
+        }
+    }
+
 
 }
